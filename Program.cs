@@ -37,10 +37,10 @@ builder.Services.AddSwaggerGen(options =>
 
 builder.Services.AddScoped<InfrastructureSimulationService>();
 
-builder.Services.AddHealthChecks()
-    .AddSqlServer(
-        builder.Configuration.GetConnectionString("DefaultConnection")!,
-        name: "Azure SQL Database");
+//builder.Services.AddHealthChecks()
+//    .AddSqlServer(
+//        builder.Configuration.GetConnectionString("DefaultConnection")!,
+//        name: "Azure SQL Database");
 
 var app = builder.Build();
 
@@ -253,6 +253,6 @@ app.MapHub<MonitoringHub>("/monitoringHub");
 
 app.MapRazorPages();
 
-app.MapHealthChecks("/health");
+//app.MapHealthChecks("/health");
 
     app.Run();
