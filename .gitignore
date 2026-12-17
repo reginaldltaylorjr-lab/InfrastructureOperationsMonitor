@@ -19,3 +19,15 @@ Release/
 
 # Logs
 *.log
+
+# Local environment files and credentials
+docker.env
+.env
+.env.*
+!.env.example
+*.pfx
+*.publishsettings
+
+# Azure deployment profiles
+*.pubxml
+*.pubxml.user
