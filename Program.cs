@@ -163,66 +163,100 @@ using (var scope = app.Services.CreateScope())
     }
 }
 
+
 using (var scope = app.Services.CreateScope())
 {
-    var roleManager = scope.ServiceProvider.GetRequiredService<RoleManager<IdentityRole>>();
-    var userManager = scope.ServiceProvider.GetRequiredService<UserManager<IdentityUser>>();
+    var roleManager = scope.ServiceProvider
+        .GetRequiredService<RoleManager<IdentityRole>>();
+
+    var userManager = scope.ServiceProvider
+        .GetRequiredService<UserManager<IdentityUser>>();
+
+    var logger = scope.ServiceProvider
+        .GetRequiredService<ILogger<Program>>();
 
     string[] roles = { "Admin", "Viewer" };
 
+    // Ensure application roles exist.
     foreach (var role in roles)
     {
         if (!await roleManager.RoleExistsAsync(role))
         {
-            await roleManager.CreateAsync(new IdentityRole(role));
+            var result = await roleManager.CreateAsync(
+                new IdentityRole(role));
+
+            if (!result.Succeeded)
+            {
+                throw new InvalidOperationException(
+                    $"Failed to create role: {role}");
+            }
         }
     }
 
-    string adminEmail = "admin@infraops.com";
-    string adminPassword = "Admin#123";
-
-    var adminUser = await userManager.FindByEmailAsync(adminEmail);
-
-    if (adminUser == null)
+    // Seed accounts using environment-specific configuration.
+    async Task SeedUserAsync(string role)
     {
-        adminUser = new IdentityUser
+        var email = app.Configuration[$"SeedUsers:{role}:Email"];
+        var password = app.Configuration[$"SeedUsers:{role}:Password"];
+
+        if (string.IsNullOrWhiteSpace(email) ||
+            string.IsNullOrWhiteSpace(password))
         {
-            UserName = adminEmail,
-            Email = adminEmail,
-            EmailConfirmed = true
-        };
+            logger.LogWarning(
+                "Account seeding skipped for role {Role}. " +
+                "Required configuration is missing.", role);
 
-        await userManager.CreateAsync(adminUser, adminPassword);
-    }
+            return;
+        }
 
-    if (adminUser != null && !await userManager.IsInRoleAsync(adminUser, "Admin"))
-    {
-        await userManager.AddToRoleAsync(adminUser, "Admin");
-    }
+        var user = await userManager.FindByEmailAsync(email);
 
-    string viewerEmail = "viewer@infraops.com";
-    string viewerPassword = "Viewer#123";
-
-    var viewerUser = await userManager.FindByEmailAsync(viewerEmail);
-
-    if (viewerUser == null)
-    {
-        viewerUser = new IdentityUser
+        if (user == null)
         {
-            UserName = viewerEmail,
-            Email = viewerEmail,
-            EmailConfirmed = true
-        };
+            user = new IdentityUser
+            {
+                UserName = email,
+                Email = email,
+                EmailConfirmed = true
+            };
 
-        await userManager.CreateAsync(viewerUser, viewerPassword);
+            var createResult =
+                await userManager.CreateAsync(user, password);
+
+            if (!createResult.Succeeded)
+            {
+                var errorCodes = string.Join(", ",
+                    createResult.Errors.Select(error => error.Code));
+
+                throw new InvalidOperationException(
+                    $"Failed to create seeded user for role: {role}. " +
+                    $"Identity error codes: {errorCodes}");
+            }
+        }
+
+        if (!await userManager.IsInRoleAsync(user, role))
+        {
+            var roleResult =
+                await userManager.AddToRoleAsync(user, role);
+
+            if (!roleResult.Succeeded)
+            {
+                throw new InvalidOperationException(
+                    $"Failed to assign role: {role}");
+            }
+        }
+
+        logger.LogInformation(
+            "Account provisioning verified for role {Role}.", role);
     }
 
-    if (viewerUser != null && !await userManager.IsInRoleAsync(viewerUser, "Viewer"))
+    if (app.Configuration.GetValue<bool>("SeedUsers:Enabled"))
     {
-        await userManager.AddToRoleAsync(viewerUser, "Viewer");
+        await SeedUserAsync("Admin");
+        await SeedUserAsync("Viewer");
     }
-
 }
+
 
 // Configure the HTTP request pipeline.
 if (!app.Environment.IsDevelopment())
