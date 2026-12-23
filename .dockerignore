@@ -25,6 +25,7 @@
 LICENSE
 README.md
 !**/.gitignore
+
 # Sensitive local configuration
 **/.env.*
 **/*.pfx
@@ -34,3 +35,12 @@ README.md
 **/PublishProfiles/**
 .git
 .git/**
+
+# Database files and backups
+**/*.bak
+**/*.mdf
+**/*.ldf
+
+# ASP.NET Core Data Protection keys
+**/DataProtection-Keys/**
+**/key-*.xml

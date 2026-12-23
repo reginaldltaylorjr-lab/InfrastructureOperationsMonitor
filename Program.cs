@@ -225,8 +225,12 @@ using (var scope = app.Services.CreateScope())
 
             if (!createResult.Succeeded)
             {
+                var errorCodes = string.Join(", ",
+                    createResult.Errors.Select(error => error.Code));
+
                 throw new InvalidOperationException(
-                    $"Failed to create seeded user for role: {role}");
+                    $"Failed to create seeded user for role: {role}. " +
+                    $"Identity error codes: {errorCodes}");
             }
         }
 
