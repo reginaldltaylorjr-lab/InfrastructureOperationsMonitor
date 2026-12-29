@@ -6,6 +6,27 @@
 ![SQL Server](https://img.shields.io/badge/SQL_Server-2022-CC2927)
 ![Azure](https://img.shields.io/badge/Azure-Cloud-0078D4)
 
+## Live Demo
+
+| Resource | Link |
+|---|---|
+| Live application | [Open dashboard](https://infraopsmonitor-taylorr-project-ehapcmcub0audvgu.westcentralus-01.azurewebsites.net) |
+| API documentation | [Swagger UI](https://infraopsmonitor-taylorr-project-ehapcmcub0audvgu.westcentralus-01.azurewebsites.net/swagger) |
+| Health check | [Application health](https://infraopsmonitor-taylorr-project-ehapcmcub0audvgu.westcentralus-01.azurewebsites.net/health) |
+| Dashboard summary API | [JSON metrics](https://infraopsmonitor-taylorr-project-ehapcmcub0audvgu.westcentralus-01.azurewebsites.net/api/dashboard/summary) |
+
+For read-only dashboard access, use the dedicated Viewer account (`viewer@infraops.com`). Demo password available from the author upon request. Administrative credentials are not published.
+
+The application uses simulated infrastructure data, not real production systems. The free-tier deployment may experience cold-start delays or temporary unavailability when resource quotas are exhausted.
+
+## Engineering Highlights
+
+- Modernized an ASP.NET Core application from .NET 8 to .NET 10 and deployed it to Azure App Service.
+- Automated build and deployment with GitHub Actions using federated OpenID Connect (OIDC) authentication instead of publish-profile credentials.
+- Implemented Azure SQL connection retries, application health checks, role-based access and operational audit logging.
+- Validated four REST endpoints and the health endpoint with HTTP 200 responses; individual warm-state requests completed in under 500 ms.
+- Validated Docker container recreation, persistent SQL data and authentication key persistence.
+
 ## Overview
 
 InfraOps Monitor is a containerized infrastructure operations and monitoring platform designed to simulate enterprise systems engineering, DevOps, and IT operations workflows.
@@ -22,9 +43,23 @@ The project demonstrates practical experience in:
 - Operational troubleshooting and resilience
 - Cloud infrastructure and CI/CD automation
 
-Originally developed using .NET 8 and deployed to Microsoft Azure, the application has been modernized to .NET 10 and validated within a multi-container Docker environment.
+Originally developed using .NET 8, the application has been modernized to .NET 10 and validated both on Microsoft Azure and in a multi-container Docker environment.
 
-## System Architecture
+## Azure Cloud Architecture
+
+```mermaid
+flowchart TD
+    U[Browser] -->|HTTPS| A[Azure App Service - .NET 10]
+    A --> B[Identity and RBAC]
+    A --> C[REST API and Swagger]
+    A --> D[SignalR]
+    A --> E[Health checks]
+    A --> F[(Azure SQL Database - Serverless)]
+    E --> F
+    G[GitHub Actions] -->|OIDC authenticated deployment| A
+```
+
+## Local System Architecture
 
 ```mermaid
 flowchart TD
@@ -189,8 +224,8 @@ Infrastructure characteristics:
 ### 1. Clone the Repository
 
 ```bash
-git clone https://github.com/reginaldtaylorjr-lab/InfraOpsMonitor.git
-cd InfraOpsMonitor
+git clone https://github.com/reginaldtaylorjr-lab/InfrastructureOperationsMonitor.git
+cd InfrastructureOperationsMonitor
 ```
 
 ### 2. Configure Environment Variables
@@ -302,40 +337,43 @@ Backup files are maintained outside the source repository.
 
 A complete database restore exercise remains a future validation activity.
 
-## Azure Cloud and CI/CD Experience
+## Azure Cloud and CI/CD
 
-Earlier project iterations were deployed using:
-
-- Microsoft Azure App Service
-- Azure SQL Database
-- GitHub Actions
-- Automated application deployment workflows
-- Entity Framework Core database migrations
-
-Previous deployment workflow:
+The current cloud deployment uses Azure App Service (Windows, West Central US) and Azure SQL Database (Central US). GitHub Actions builds and deploys the application using OIDC federated authentication. Application configuration and account provisioning use environment-specific settings rather than committed credentials.
 
 ```mermaid
 flowchart LR
-    A[GitHub Push] --> B[GitHub Actions]
-    B --> C[Application Build]
-    C --> D[Azure App Service]
-    D --> E[Azure SQL Database]
+    A[GitHub pull request] --> B[Build validation]
+    B --> C[Merge to main]
+    C --> D[GitHub Actions build and deploy]
+    D -->|OIDC| E[Azure App Service]
+    E --> F[(Azure SQL Database)]
 ```
 
-Cloud deployment troubleshooting included:
+Cloud troubleshooting included startup errors, SQL firewall and connection configuration, migration sequencing and application diagnostics. EF Core SQL connection resiliency is configured with up to six retries and a maximum retry delay of 30 seconds.
 
-- Azure App Service startup failures
-- HTTP 500.30 application startup errors
-- Azure SQL firewall configuration
-- Database connection string configuration
-- Entity Framework migration sequencing
-- Application diagnostics and log streaming
+### Cloud Cost Optimization
 
-Historical Azure deployment experience is retained as part of the project.
+- Free App Service plan and Azure SQL serverless free offer.
+- SQL minimum capacity of 0.5 vCores, maximum of 2 vCores and a 60-minute idle auto-pause delay.
+- Database configured to pause when the monthly free allowance is exhausted rather than incur SQL overage charges.
+- Last reviewed Azure cost analysis reported $0.00 for the filtered portfolio resources; this is a historical observation, not a guarantee of future costs.
 
-The currently validated deployment is the local .NET 10 Docker Compose environment.
+### Cloud Performance and Recovery Validation
 
-## Operational Validation
+| Endpoint | HTTP status | Observed warm response |
+|---|---|---:|
+| `/api/servers` | 200 | 314 ms |
+| `/api/services` | 200 | 280 ms |
+| `/api/incidents` | 200 | 303 ms |
+| `/api/dashboard/summary` | 200 | 463 ms |
+| `/health` | 200 | 489 ms |
+
+A cold-start recovery test returned HTTP 200 Healthy in 57.47 seconds after the application was stopped and the database paused. Azure SQL was observed transitioning from Paused to Resuming to Online. These are individual measurements, not load-test averages or availability guarantees.
+
+External validation also confirmed public repository access, Viewer login, dashboard rendering, SignalR connectivity, administrative access denial for Viewer, and Swagger availability. A dependency scan including transitive packages reported no known vulnerabilities from the configured sources at the time of testing.
+
+## Local Operational Validation
 
 | Validation | Result |
 |------------|--------|
@@ -369,9 +407,9 @@ The local environment implements:
 
 The Docker Compose environment is intended for local development and portfolio demonstration.
 
-Production deployment would require additional controls, including:
+A production-grade deployment beyond this portfolio demonstration would require additional controls, including:
 
-- HTTPS and trusted certificates
+- HTTPS and trusted certificates for any additional deployment environments
 - Managed secret storage
 - Least-privilege database credentials
 - Encryption of Data Protection keys at rest
@@ -401,7 +439,7 @@ Production deployment would require additional controls, including:
 - Enhanced API security
 - Advanced operational analytics
 - Monitoring alert simulation
-- Azure monitoring integrations
+- Azure Monitor / Application Insights integration using OpenTelemetry (development preserved on a separate feature branch; not yet deployed or validated in the live application)
 - Automated container deployment pipelines
 
 ## Author
