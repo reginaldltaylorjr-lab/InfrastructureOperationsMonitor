@@ -5,6 +5,8 @@ using InfraOpsMonitor.Hubs;
 using InfraOpsMonitor.Data;
 using InfraOpsMonitor.Models;
 using InfraOpsMonitor.Services;
+using Azure.Monitor.OpenTelemetry.AspNetCore;
+using OpenTelemetry.Resources;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -12,6 +14,22 @@ var builder = WebApplication.CreateBuilder(args);
 builder.Services.AddControllersWithViews();
 builder.Services.AddRazorPages();
 builder.Services.AddSignalR();
+
+// Configure application observability with Azure Monitor.
+var applicationInsightsConnectionString =
+    builder.Configuration["APPLICATIONINSIGHTS_CONNECTION_STRING"];
+
+if (!string.IsNullOrWhiteSpace(applicationInsightsConnectionString))
+{
+    builder.Services.AddOpenTelemetry()
+        .ConfigureResource(resource =>
+            resource.AddService("InfraOpsMonitor"))
+        .UseAzureMonitor(options =>
+        {
+            options.ConnectionString =
+                applicationInsightsConnectionString;
+        });
+}
 
 builder.Services.AddDbContext<InfraOpsDbContext>(options =>
     options.UseSqlServer(
